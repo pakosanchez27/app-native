@@ -14,11 +14,31 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+        }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="pasaporte" />
+        <Stack.Screen name="cuponera" />
+        <Stack.Screen name="cupones" />
+        <Stack.Screen name="auth/login" />
+        <Stack.Screen name="auth/registro" />
+        <Stack.Screen name="auth/comercios/login" />
+        <Stack.Screen name="historia" />
+        <Stack.Screen name="datos-historicos/index" />
+        <Stack.Screen name="datos-historicos/[id]" />
+        <Stack.Screen name="timeline-historico/[id]" />
+        <Stack.Screen name="eventos/[id]" />
+        <Stack.Screen name="mapa-detalle" />
+        <Stack.Screen name="ruta-gastronomica/mapa" />
+        <Stack.Screen name="ruta-gastronomica/lugar" />
+        <Stack.Screen name="noticias/index" />
+        <Stack.Screen name="noticias/[slug]" />
+        <Stack.Screen name="rutas-transporte" />
+        <Stack.Screen name="chat" />
       </Stack>
-      <StatusBar style="auto" />
+      <StatusBar style="light" />
     </ThemeProvider>
   );
 }

@@ -1,41 +1,52 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
-
 import { Platform } from 'react-native';
 
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
+export const NezaPalette = {
+  primary: '#63102A',
+  secondary: '#7F173C',
+  secondaryDeep: '#4F0C22',
+  gold: '#BC955C',
+  sand: '#F2CF91',
+  evergreen: '#235B4E',
+  surface: '#FBF5EB',
+  surfaceSoft: '#FFF8F2',
+  card: '#FFFFFF',
+  text: '#201815',
+  mutedText: '#6F5E63',
+  border: '#EAD8DF',
+  white: '#FFFFFF',
+};
+
+const tintColorLight = NezaPalette.primary;
+const tintColorDark = NezaPalette.sand;
 
 export const Colors = {
   light: {
-    text: '#11181C',
-    background: '#fff',
+    text: NezaPalette.text,
+    background: NezaPalette.surfaceSoft,
     tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
+    icon: '#86646E',
+    tabIconDefault: '#86646E',
     tabIconSelected: tintColorLight,
+    card: NezaPalette.card,
+    border: NezaPalette.border,
   },
   dark: {
-    text: '#ECEDEE',
-    background: '#151718',
+    text: '#F8EFF2',
+    background: '#16080E',
     tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
+    icon: '#CBAAB4',
+    tabIconDefault: '#CBAAB4',
     tabIconSelected: tintColorDark,
+    card: '#2A111B',
+    border: '#53303D',
   },
 };
 
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: 'ui-monospace',
   },
   default: {
@@ -45,9 +56,9 @@ export const Fonts = Platform.select({
     mono: 'monospace',
   },
   web: {
-    sans: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    sans: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     serif: "Georgia, 'Times New Roman', serif",
-    rounded: "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
-    mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
+    rounded: "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, sans-serif",
+    mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Courier New', monospace",
   },
 });
