@@ -13,10 +13,16 @@ import {
   View,
 } from 'react-native';
 
+import { CommerceDashboard } from '@/components/commerce-dashboard';
+import { CommerceScreenShell } from '@/components/commerce-screen-shell';
 import { ThemedText } from '@/components/themed-text';
 import { NezaPalette } from '@/constants/theme';
 import {
   AuthUser,
+  fetchCommerceProfile,
+  getCommerceCoupons,
+  getErrorMessage,
+  getPrimaryCommerceEstablishment,
   getStoredCommerceUser,
   getStoredUser,
   hasCommerceSession,
@@ -31,6 +37,9 @@ export default function ProfileScreen() {
   const [commerceUser, setCommerceUser] = useState<AuthUser | null>(null);
   const [userSessionEnabled, setUserSessionEnabled] = useState(false);
   const [commerceSessionEnabled, setCommerceSessionEnabled] = useState(false);
+  const [commerceEstablishment, setCommerceEstablishment] = useState<Record<string, any> | null>(null);
+  const [commerceCoupons, setCommerceCoupons] = useState<Array<Record<string, any>>>([]);
+  const [commerceError, setCommerceError] = useState('');
   const [isClosingSession, setIsClosingSession] = useState(false);
 
   const loadProfile = useCallback(async () => {
@@ -48,6 +57,38 @@ export default function ProfileScreen() {
       setCommerceSessionEnabled(commerceSession);
       setAppUser(storedUser);
       setCommerceUser(storedCommerceUser);
+
+      if (!commerceSession) {
+        setCommerceEstablishment(null);
+        setCommerceCoupons([]);
+        setCommerceError('');
+        return;
+      }
+
+      setCommerceEstablishment(getPrimaryCommerceEstablishment(storedCommerceUser));
+      setCommerceError('');
+
+      try {
+        const [profile, coupons] = await Promise.all([fetchCommerceProfile(), getCommerceCoupons()]);
+        setCommerceUser(profile);
+        setCommerceEstablishment(getPrimaryCommerceEstablishment(profile));
+        setCommerceCoupons(coupons);
+      } catch (error) {
+        const authError = error as Error & { status?: number };
+
+        if (authError?.status === 401) {
+          await logoutCommerce();
+          if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            window.location.replace('/auth/comercios/login');
+            return;
+          }
+          router.replace('/auth/comercios/login');
+          return;
+        }
+
+        setCommerceCoupons([]);
+        setCommerceError(getErrorMessage(error));
+      }
     } finally {
       setIsLoading(false);
     }
@@ -94,14 +135,6 @@ export default function ProfileScreen() {
         resizeMode="cover"
         style={styles.background}>
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.header}>
-            <ThemedText style={styles.eyebrow}>Mi cuenta</ThemedText>
-            <ThemedText style={styles.title}>Perfil y sesion</ThemedText>
-            <ThemedText style={styles.subtitle}>
-              Administra el acceso de exploradores y comercios desde la app nativa.
-            </ThemedText>
-          </View>
-
           {isLoading ? (
             <View style={styles.loaderCard}>
               <ActivityIndicator color={NezaPalette.primary} size="large" />
@@ -109,89 +142,78 @@ export default function ProfileScreen() {
             </View>
           ) : (
             <>
-              {userSessionEnabled && appUser ? (
-                <View style={styles.card}>
-                  <ThemedText style={styles.cardEyebrow}>Sesion de explorador</ThemedText>
-                  <View style={styles.profileRow}>
-                    <View style={styles.avatarWrap}>
-                      {appUser.profilePhotoUrl ? (
-                        <Image source={{ uri: appUser.profilePhotoUrl }} style={styles.avatar} />
-                      ) : (
-                        <View style={styles.avatarFallback}>
-                          <MaterialIcons color={NezaPalette.white} name="person" size={28} />
-                        </View>
-                      )}
-                    </View>
-
-                    <View style={styles.profileCopy}>
-                      <ThemedText style={styles.profileName}>{appUser.name}</ThemedText>
-                      <ThemedText style={styles.profileMeta}>{appUser.email || 'Sin correo visible'}</ThemedText>
-                      <ThemedText style={styles.profileMeta}>{appUser.role || 'Usuario'}</ThemedText>
-                    </View>
-                  </View>
-
-                  <Pressable disabled={isClosingSession} onPress={handleUserLogout} style={styles.primaryAction}>
-                    <ThemedText style={styles.primaryActionText}>
-                      {isClosingSession ? 'Cerrando sesion...' : 'Cerrar sesion'}
-                    </ThemedText>
-                  </Pressable>
-                </View>
-              ) : (
-                <View style={styles.card}>
-                  <ThemedText style={styles.cardEyebrow}>Exploradores</ThemedText>
-                  <ThemedText style={styles.cardTitle}>Inicia sesion para desbloquear cupones, pasaporte y perfil</ThemedText>
-                  <ThemedText style={styles.cardCopy}>
-                    Este acceso es el que usan los usuarios de la app para guardar cupones y consultar su progreso.
-                  </ThemedText>
-                  <Pressable onPress={() => router.push('/auth/login')} style={styles.primaryAction}>
-                    <ThemedText style={styles.primaryActionText}>Ir a login de exploradores</ThemedText>
-                  </Pressable>
-                </View>
-              )}
-
               {commerceSessionEnabled && commerceUser ? (
-                <View style={styles.card}>
-                  <ThemedText style={styles.cardEyebrow}>Sesion de comercio</ThemedText>
-                  <View style={styles.profileRow}>
-                    <View style={styles.avatarWrap}>
-                      {commerceUser.profilePhotoUrl ? (
-                        <Image source={{ uri: commerceUser.profilePhotoUrl }} style={styles.avatar} />
-                      ) : (
-                        <View style={[styles.avatarFallback, styles.avatarFallbackCommerce]}>
-                          <MaterialIcons color={NezaPalette.white} name="storefront" size={24} />
-                        </View>
-                      )}
-                    </View>
-
-                    <View style={styles.profileCopy}>
-                      <ThemedText style={styles.profileName}>{commerceUser.name}</ThemedText>
-                      <ThemedText style={styles.profileMeta}>
-                        {commerceUser.email || 'Sin correo visible'}
-                      </ThemedText>
-                      <ThemedText style={styles.profileMeta}>{commerceUser.role || 'Comercio'}</ThemedText>
-                    </View>
+                <CommerceScreenShell activeRoute="/perfil" isClosingSession={isClosingSession} onLogout={handleCommerceLogout} user={commerceUser}>
+                  <CommerceDashboard
+                    coupons={commerceCoupons}
+                    errorMessage={commerceError}
+                    establishment={commerceEstablishment}
+                    isClosingSession={isClosingSession}
+                    onLogout={handleCommerceLogout}
+                    user={commerceUser}
+                  />
+                </CommerceScreenShell>
+              ) : (
+                <>
+                  <View style={styles.header}>
+                    <ThemedText style={styles.eyebrow}>Mi cuenta</ThemedText>
+                    <ThemedText style={styles.title}>Perfil y sesion</ThemedText>
+                    <ThemedText style={styles.subtitle}>
+                      Administra el acceso de exploradores y comercios desde la app nativa.
+                    </ThemedText>
                   </View>
 
-                  <Pressable
-                    disabled={isClosingSession}
-                    onPress={handleCommerceLogout}
-                    style={[styles.secondaryAction, styles.commerceLogoutButton]}>
-                    <ThemedText style={styles.secondaryActionText}>
-                      {isClosingSession ? 'Cerrando sesion...' : 'Cerrar sesion de comercio'}
+                  {userSessionEnabled && appUser ? (
+                    <View style={styles.card}>
+                      <ThemedText style={styles.cardEyebrow}>Sesion de explorador</ThemedText>
+                      <View style={styles.profileRow}>
+                        <View style={styles.avatarWrap}>
+                          {appUser.profilePhotoUrl ? (
+                            <Image source={{ uri: appUser.profilePhotoUrl }} style={styles.avatar} />
+                          ) : (
+                            <View style={styles.avatarFallback}>
+                              <MaterialIcons color={NezaPalette.white} name="person" size={28} />
+                            </View>
+                          )}
+                        </View>
+
+                        <View style={styles.profileCopy}>
+                          <ThemedText style={styles.profileName}>{appUser.name}</ThemedText>
+                          <ThemedText style={styles.profileMeta}>{appUser.email || 'Sin correo visible'}</ThemedText>
+                          <ThemedText style={styles.profileMeta}>{appUser.role || 'Usuario'}</ThemedText>
+                        </View>
+                      </View>
+
+                      <Pressable disabled={isClosingSession} onPress={handleUserLogout} style={styles.primaryAction}>
+                        <ThemedText style={styles.primaryActionText}>
+                          {isClosingSession ? 'Cerrando sesion...' : 'Cerrar sesion'}
+                        </ThemedText>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View style={styles.card}>
+                      <ThemedText style={styles.cardEyebrow}>Exploradores</ThemedText>
+                      <ThemedText style={styles.cardTitle}>Inicia sesion para desbloquear cupones, pasaporte y perfil</ThemedText>
+                      <ThemedText style={styles.cardCopy}>
+                        Este acceso es el que usan los usuarios de la app para guardar cupones y consultar su progreso.
+                      </ThemedText>
+                      <Pressable onPress={() => router.push('/auth/login')} style={styles.primaryAction}>
+                        <ThemedText style={styles.primaryActionText}>Ir a login de exploradores</ThemedText>
+                      </Pressable>
+                    </View>
+                  )}
+
+                  <View style={styles.card}>
+                    <ThemedText style={styles.cardEyebrow}>Comercios</ThemedText>
+                    <ThemedText style={styles.cardTitle}>Acceso administrativo para negocios registrados</ThemedText>
+                    <ThemedText style={styles.cardCopy}>
+                      Este acceso sirve para que un comercio administre cupones, horarios, galeria y herramientas del panel.
                     </ThemedText>
-                  </Pressable>
-                </View>
-              ) : (
-                <View style={styles.card}>
-                  <ThemedText style={styles.cardEyebrow}>Comercios</ThemedText>
-                  <ThemedText style={styles.cardTitle}>Acceso administrativo para negocios registrados</ThemedText>
-                  <ThemedText style={styles.cardCopy}>
-                    Este acceso sirve para que un comercio administre cupones, horarios, galeria y herramientas del panel.
-                  </ThemedText>
-                  <Pressable onPress={() => router.push('/auth/comercios/login')} style={styles.secondaryAction}>
-                    <ThemedText style={styles.secondaryActionText}>Ir a login de comercios</ThemedText>
-                  </Pressable>
-                </View>
+                    <Pressable onPress={() => router.push('/auth/comercios/login')} style={styles.secondaryAction}>
+                      <ThemedText style={styles.secondaryActionText}>Ir a login de comercios</ThemedText>
+                    </Pressable>
+                  </View>
+                </>
               )}
             </>
           )}

@@ -194,6 +194,64 @@ export type PassportData = {
   stamps: PassportStamp[];
 };
 
+export type CommercePassportQrSession = {
+  establishment?: {
+    nombre_est?: string;
+    logo?: string;
+  } | null;
+  route?: {
+    nombre?: string;
+  } | null;
+  qr?: {
+    token?: string;
+    expires_at?: string;
+    expires_in_seconds?: number | string;
+  } | null;
+};
+
+export type CommerceManagedCouponStatus = 'active' | 'draft' | 'expired';
+
+export type CommerceManagedCoupon = {
+  id: number | string | null;
+  title: string;
+  category: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: string;
+  stock: string;
+  redeemed: number;
+  claimed: number;
+  status: CommerceManagedCouponStatus;
+  startsAt: string;
+  expiresAt: string;
+  description: string;
+  terms: string;
+  highlight: string;
+};
+
+export type CommerceCouponRedemption = {
+  id: number | string;
+  uniqueCode: string;
+  redeemedAt: string;
+  user: {
+    name: string;
+    email: string;
+    telefono: string;
+  };
+};
+
+export type CommerceCouponSavePayload = {
+  id?: number | string | null;
+  title: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  stock: number;
+  startsAt?: string | null;
+  expiresAt?: string | null;
+  description?: string | null;
+  terms?: string | null;
+  isActive: boolean;
+};
+
 export function getErrorMessage(error: unknown) {
   if (error instanceof Error && error.message) {
     return error.message;
@@ -486,10 +544,24 @@ const USER_AUTH_TOKEN_KEYS = ['user_auth_token', 'auth_token'];
 const USER_AUTH_USER_KEYS = ['user_auth_user', 'auth_user'];
 const COMMERCE_AUTH_TOKEN_KEYS = ['commerce_auth_token'];
 const COMMERCE_AUTH_USER_KEYS = ['commerce_auth_user'];
+const COMMERCE_ME_API_URL = `${API_URL}/auth/comercios/me`;
+const COMMERCE_COUPONS_API_URL = `${API_URL}/auth/comercios/cupones`;
+const COMMERCE_PROFILE_API_URL = `${API_URL}/auth/comercios/profile`;
+const COMMERCE_REGISTRATION_API_URL = `${API_URL}/auth/comercios/registro-establecimiento`;
+const COMMERCE_GALLERY_API_URL = `${API_URL}/auth/comercios/galeria/fotos`;
+const COMMERCE_TYPES_API_URL = `${API_URL}/tipos`;
+const COMMERCE_AMENITIES_API_URL = `${API_URL}/amenidades`;
+const COMMERCE_VISIBILITY_API_URL = `${API_URL}/auth/comercios/visibility`;
 export const USER_SESSION_UPDATED_EVENT = 'app-user-updated';
 export const COMMERCE_SESSION_UPDATED_EVENT = 'app-commerce-updated';
 const sessionSubscribers = new Set<() => void>();
 const memoryStorage = new Map<string, string>();
+type NativeUploadFile = {
+  uri: string;
+  name: string;
+  type: string;
+};
+type UploadFileValue = File | Blob | NativeUploadFile;
 
 async function getStoredValue(key: string) {
   if (Platform.OS === 'web') {
@@ -680,6 +752,52 @@ function normalizeCoupon(data: any): Coupon {
   };
 }
 
+function resolveManagedCouponStatus(data: any): CommerceManagedCouponStatus {
+  if (data?.expires_at) {
+    const expiresAt = new Date(data.expires_at);
+
+    if (!Number.isNaN(expiresAt.getTime()) && expiresAt.getTime() < Date.now()) {
+      return 'expired';
+    }
+  }
+
+  return data?.is_active ? 'active' : 'draft';
+}
+
+function normalizeManagedCommerceCoupon(data: any): CommerceManagedCoupon {
+  return {
+    id: data?.id ?? null,
+    title: data?.title || '',
+    category: data?.establecimiento?.tipo?.nombre || '',
+    discountType: data?.discount_type === 'percentage' ? 'percentage' : 'fixed',
+    discountValue: String(data?.discount_value ?? ''),
+    stock: String(data?.stock ?? ''),
+    redeemed: Number(data?.redimidos_count ?? 0),
+    claimed: Number(data?.usuarios_cupones_count ?? 0),
+    status: resolveManagedCouponStatus(data),
+    startsAt: data?.starts_at?.slice?.(0, 10) || '',
+    expiresAt: data?.expires_at?.slice?.(0, 10) || '',
+    description: data?.description || '',
+    terms: data?.terms || '',
+    highlight: '',
+  };
+}
+
+function normalizeCommerceCouponRedemption(data: any): CommerceCouponRedemption {
+  const user = data?.user || data?.usuario || data?.cliente || {};
+
+  return {
+    id: data?.id ?? data?.redemption?.id ?? data?.unique_code ?? '',
+    uniqueCode: data?.unique_code || '',
+    redeemedAt: data?.redemption?.redeemed_at || data?.redeemed_at || '',
+    user: {
+      name: user?.name || user?.nombre || user?.nombre_p || 'Usuario sin nombre',
+      email: user?.email || 'Sin correo',
+      telefono: user?.telefono || user?.phone || 'Sin telefono',
+    },
+  };
+}
+
 function resolveSavedCouponStatus(data: any, coupon: Coupon): SavedCouponStatus {
   if (data?.status === 'redeemed') {
     return 'redeemed';
@@ -780,6 +898,10 @@ export async function getStoredCommerceUser() {
   return user ? normalizeAuthUser(user) : null;
 }
 
+export function getPrimaryCommerceEstablishment(user: AuthUser | null) {
+  return user?.raw?.establecimientos?.[0] ?? null;
+}
+
 export async function storeUserSession(token: string, user: any) {
   await Promise.all([
     setStoredValue('auth_token', token),
@@ -874,6 +996,521 @@ export async function loginCommerce(email: string, password: string) {
     rawUser: data?.user || {},
     mustChangePassword: Boolean(data?.must_change_password),
   };
+}
+
+export async function fetchCommerceProfile() {
+  const token = await getCommerceAuthToken();
+
+  if (!token) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const response = await fetch(COMMERCE_ME_API_URL, {
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      (typeof data?.message === 'string' && data.message) ||
+        'No fue posible cargar la informacion del comercio.'
+    ) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
+  }
+
+  await setStoredJson('commerce_auth_user', data);
+  dispatchSessionEvent(COMMERCE_SESSION_UPDATED_EVENT);
+
+  return normalizeAuthUser(data);
+}
+
+export async function getCommerceCoupons(token?: string | null) {
+  const sessionToken = token || (await getCommerceAuthToken());
+
+  if (!sessionToken) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const response = await fetch(COMMERCE_COUPONS_API_URL, {
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${sessionToken}`,
+    },
+  });
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      (typeof data?.message === 'string' && data.message) || 'No fue posible cargar los cupones.'
+    ) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
+  }
+
+  return Array.isArray(data) ? data : [];
+}
+
+export async function getManagedCommerceCoupons(token?: string | null) {
+  const coupons = await getCommerceCoupons(token);
+
+  return Array.isArray(coupons) ? coupons.map(normalizeManagedCommerceCoupon) : [];
+}
+
+export async function getCommerceBusinessTypes() {
+  const data = await fetchJson<any[]>(COMMERCE_TYPES_API_URL);
+
+  if (!Array.isArray(data)) {
+    return [];
+  }
+
+  return data
+    .map((item) => item?.nombre?.trim?.())
+    .filter((value): value is string => Boolean(value));
+}
+
+export async function getCommerceAmenities() {
+  const data = await fetchJson<any[]>(COMMERCE_AMENITIES_API_URL);
+
+  if (!Array.isArray(data)) {
+    return [];
+  }
+
+  return data
+    .map((item) => item?.nombre?.trim?.())
+    .filter((value): value is string => Boolean(value));
+}
+
+function getApiErrorMessage(data: any, fallback: string) {
+  if (data?.message && typeof data.message === 'string') {
+    return data.message;
+  }
+
+  if (data?.errors && typeof data.errors === 'object') {
+    const firstEntry = Object.values(data.errors).find((value) =>
+      Array.isArray(value) ? value.length > 0 : Boolean(value)
+    );
+
+    if (Array.isArray(firstEntry) && firstEntry[0]) {
+      return firstEntry[0];
+    }
+
+    if (typeof firstEntry === 'string' && firstEntry) {
+      return firstEntry;
+    }
+  }
+
+  return fallback;
+}
+
+export async function submitCommercePhaseUpdate(
+  phase: number,
+  payload: Record<string, unknown>,
+  files?: Record<string, UploadFileValue | null | undefined>
+) {
+  const token = await getCommerceAuthToken();
+
+  if (!token) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const formData = new FormData();
+  formData.append('phase', String(phase));
+  formData.append('finalize', '0');
+  formData.append('payload', JSON.stringify(payload));
+
+  Object.entries(files ?? {}).forEach(([key, value]) => {
+    if (value) {
+      formData.append(key, value as any);
+    }
+  });
+
+  const response = await fetch(COMMERCE_REGISTRATION_API_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+    body: formData,
+  });
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(getApiErrorMessage(data, 'No fue posible guardar la informacion.')) as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  if (data?.user) {
+    await setStoredJson('commerce_auth_user', data.user);
+    dispatchSessionEvent(COMMERCE_SESSION_UPDATED_EVENT);
+  }
+
+  return data;
+}
+
+async function fetchCommerceMultipart<T>(
+  url: string,
+  {
+    method = 'POST',
+    files,
+    fields,
+  }: {
+    method?: 'POST' | 'DELETE';
+    files?: Record<string, UploadFileValue | UploadFileValue[] | null | undefined>;
+    fields?: Record<string, string>;
+  }
+) {
+  const token = await getCommerceAuthToken();
+
+  if (!token) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const formData = new FormData();
+
+  Object.entries(fields ?? {}).forEach(([key, value]) => {
+    formData.append(key, value);
+  });
+
+  Object.entries(files ?? {}).forEach(([key, value]) => {
+    if (!value) {
+      return;
+    }
+
+    if (Array.isArray(value)) {
+      value.forEach((item) => {
+        formData.append(key, item as any);
+      });
+      return;
+    }
+
+    formData.append(key, value as any);
+  });
+
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+    body: method === 'DELETE' ? undefined : formData,
+  });
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(getApiErrorMessage(data, 'No fue posible completar la solicitud.')) as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  if (data?.user) {
+    await setStoredJson('commerce_auth_user', data.user);
+    dispatchSessionEvent(COMMERCE_SESSION_UPDATED_EVENT);
+  }
+
+  return data as T;
+}
+
+export async function uploadCommerceMenu(
+  menu: UploadFileValue,
+  options?: { existingMenu?: boolean; existingGalleryCount?: number }
+) {
+  return submitCommercePhaseUpdate(
+    7,
+    {
+      existingMenu: Boolean(options?.existingMenu),
+      existingGalleryCount: Number(options?.existingGalleryCount ?? 0),
+    },
+    {
+      menu,
+    }
+  );
+}
+
+export async function uploadCommerceGalleryPhotos(files: UploadFileValue[]) {
+  return fetchCommerceMultipart<any>(COMMERCE_GALLERY_API_URL, {
+    method: 'POST',
+    files: {
+      'galeria[]': files,
+    },
+  });
+}
+
+export async function replaceCommerceGalleryPhoto(documentId: string | number, file: UploadFileValue) {
+  return fetchCommerceMultipart<any>(`${COMMERCE_GALLERY_API_URL}/${documentId}/replace`, {
+    method: 'POST',
+    files: {
+      foto: file,
+    },
+  });
+}
+
+export async function deleteCommerceGalleryPhoto(documentId: string | number) {
+  const token = await getCommerceAuthToken();
+
+  if (!token) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const response = await fetch(`${COMMERCE_GALLERY_API_URL}/${documentId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+  });
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(getApiErrorMessage(data, 'No fue posible eliminar la foto.')) as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  if (data?.user) {
+    await setStoredJson('commerce_auth_user', data.user);
+    dispatchSessionEvent(COMMERCE_SESSION_UPDATED_EVENT);
+  }
+
+  return data;
+}
+
+export async function saveManagedCommerceCoupon(payload: CommerceCouponSavePayload) {
+  const token = await getCommerceAuthToken();
+
+  if (!token) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const isEditing = payload.id !== null && payload.id !== undefined && payload.id !== '';
+  const response = await fetch(
+    isEditing ? `${COMMERCE_COUPONS_API_URL}/${payload.id}` : COMMERCE_COUPONS_API_URL,
+    {
+      method: isEditing ? 'PUT' : 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        title: payload.title.trim(),
+        description: payload.description?.trim() || null,
+        discount_type: payload.discountType,
+        discount_value: Number(payload.discountValue),
+        stock: Number(payload.stock),
+        claim_limit_per_user: 1,
+        starts_at: payload.startsAt ? `${payload.startsAt} 00:00:00` : null,
+        expires_at: payload.expiresAt ? `${payload.expiresAt} 23:59:59` : null,
+        terms: payload.terms?.trim() || null,
+        is_active: payload.isActive,
+      }),
+    }
+  );
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(getApiErrorMessage(data, 'No fue posible guardar el cupon.')) as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  return normalizeManagedCommerceCoupon(data?.cupon || {});
+}
+
+export async function getCommerceCouponRedemptions(couponId: string | number) {
+  const token = await getCommerceAuthToken();
+
+  if (!token) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const response = await fetch(`${COMMERCE_COUPONS_API_URL}/${couponId}/redenciones`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+  });
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(getApiErrorMessage(data, 'No fue posible cargar las redenciones.')) as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  const redemptions = Array.isArray(data?.redenciones) ? data.redenciones : [];
+  return redemptions.map(normalizeCommerceCouponRedemption);
+}
+
+async function fetchCommerceJson<T>(url: string, init?: RequestInit) {
+  const token = await getCommerceAuthToken();
+
+  if (!token) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const response = await fetch(url, {
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(getApiErrorMessage(data, 'No fue posible completar la solicitud.')) as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  if (data?.user) {
+    await setStoredJson('commerce_auth_user', data.user);
+    dispatchSessionEvent(COMMERCE_SESSION_UPDATED_EVENT);
+  }
+
+  return data as T;
+}
+
+export async function updateCommerceAccess(payload: { email: string; telefono: string }) {
+  return fetchCommerceJson<any>(COMMERCE_PROFILE_API_URL, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCommerceVisibility(isVisible: boolean) {
+  return fetchCommerceJson<any>(COMMERCE_VISIBILITY_API_URL, {
+    method: 'PUT',
+    body: JSON.stringify({
+      is_visible: isVisible,
+    }),
+  });
+}
+
+export async function getCommercePassportQr() {
+  return fetchCommerceJson<CommercePassportQrSession>(`${API_URL}/auth/comercios/pasaporte/qr`);
+}
+
+export async function getCommercePassportActivity() {
+  return fetchCommerceJson<any>(`${API_URL}/auth/comercios/pasaporte/sellos`);
 }
 
 export async function logoutUser() {

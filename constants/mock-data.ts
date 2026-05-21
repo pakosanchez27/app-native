@@ -14,6 +14,17 @@ export const sidebarLinks: Array<{ label: string; route: string; icon: IconName 
   { label: 'Tianguis de hoy', route: '/tianguis-hoy', icon: 'shopping-bag' },
 ];
 
+export const commerceSidebarLinks: Array<{ label: string; route: string; icon: IconName }> = [
+  { label: 'Dashboard', route: '/perfil', icon: 'dashboard' },
+  { label: 'Mi Negocio', route: '/comercio/negocio', icon: 'storefront' },
+  { label: 'Horarios', route: '/comercio/horarios', icon: 'schedule' },
+  { label: 'Galeria', route: '/comercio/galeria', icon: 'photo-library' },
+  { label: 'Configuracion', route: '/comercio/configuracion', icon: 'settings' },
+  { label: 'Sellar Pasaporte', route: '/comercio/sellar-pasaporte', icon: 'badge' },
+  { label: 'Gestion de Cupones', route: '/comercio/gestion-cupones', icon: 'confirmation-number' },
+  { label: 'Escanear Cupon', route: '/comercio/escanear-cupon', icon: 'qr-code-scanner' },
+];
+
 export const quickLinks: Array<{ label: string; route: string; icon: IconName }> = [
   { label: 'Historia de Neza', route: '/historia', icon: 'account-balance' },
   { label: 'Pasaporte Gastronomico', route: '/pasaporte-tab', icon: 'local-activity' },

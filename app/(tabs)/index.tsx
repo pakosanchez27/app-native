@@ -190,6 +190,7 @@ export default function HomeScreen() {
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <MobileSidebar
         activeRoute={pathname}
+        hasUserSession={hasUserSession}
         items={sidebarLinks}
         onClose={() => setSidebarOpen(false)}
         onNavigate={handleNavigate}

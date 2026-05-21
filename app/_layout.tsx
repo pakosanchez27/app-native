@@ -25,6 +25,7 @@ export default function RootLayout() {
         <Stack.Screen name="auth/login" />
         <Stack.Screen name="auth/registro" />
         <Stack.Screen name="auth/comercios/login" />
+        <Stack.Screen name="comercio/negocio" />
         <Stack.Screen name="historia" />
         <Stack.Screen name="datos-historicos/index" />
         <Stack.Screen name="datos-historicos/[id]" />
