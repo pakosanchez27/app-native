@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+import { CommerceBottomBar } from '@/components/commerce-bottom-bar';
 import { CommerceScreenShell } from '@/components/commerce-screen-shell';
 import { ThemedText } from '@/components/themed-text';
 import { resolveFileUrl } from '@/constants/config';
@@ -29,6 +30,7 @@ import {
 
 const QR_REFRESH_MS = 10000;
 const ACTIVITY_PAGE_SIZE = 12;
+const COMMERCE_BOTTOM_BAR_SPACE = 136;
 
 type CommercePassportActivityItem = {
   id: string | number;
@@ -406,7 +408,11 @@ export default function CommercePassportQrScreen() {
                           <ThemedText style={styles.qrErrorText}>{qrError}</ThemedText>
                         </View>
                       ) : qrImageUrl ? (
-                        <Image source={{ uri: qrImageUrl }} style={[styles.qrImage, isFetchingQr ? styles.qrImageLoading : null]} />
+                        <Image
+                          resizeMode="contain"
+                          source={{ uri: qrImageUrl }}
+                          style={[styles.qrImage, isFetchingQr ? styles.qrImageLoading : null]}
+                        />
                       ) : (
                         <ThemedText style={styles.qrPendingText}>Generando QR...</ThemedText>
                       )}
@@ -604,6 +610,7 @@ export default function CommercePassportQrScreen() {
             </View>
           </CommerceScreenShell>
         </ScrollView>
+        <CommerceBottomBar activeRoute="/comercio/sellar-pasaporte" />
       </ImageBackground>
     </SafeAreaView>
   );
@@ -620,7 +627,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 18,
     paddingTop: 18,
-    paddingBottom: 120,
+    paddingBottom: COMMERCE_BOTTOM_BAR_SPACE,
     gap: 18,
   },
   loaderCard: {
@@ -768,9 +775,11 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   qrImage: {
-    width: '100%',
-    maxWidth: 280,
-    height: 280,
+    width: '82%',
+    height: undefined,
+    maxWidth: 240,
+    aspectRatio: 1,
+    alignSelf: 'center',
     borderRadius: 20,
     backgroundColor: NezaPalette.white,
   },

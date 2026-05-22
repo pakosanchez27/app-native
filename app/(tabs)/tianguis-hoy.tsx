@@ -264,13 +264,7 @@ export default function TianguisTodayMapScreen() {
                     </Pressable>
                   </View>
                 </View>
-              ) : (
-                <View style={styles.emptyCard}>
-                  <ThemedText style={styles.emptyText}>
-                    Selecciona un tianguis en el mapa para ver los detalles
-                  </ThemedText>
-                </View>
-              )}
+              ) : null}
             </View>
           </View>
         </View>

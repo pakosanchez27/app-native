@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import { CommerceBottomBar } from '@/components/commerce-bottom-bar';
 import { CommerceScreenShell } from '@/components/commerce-screen-shell';
 import { ThemedText } from '@/components/themed-text';
 import { NezaPalette } from '@/constants/theme';
@@ -393,6 +394,7 @@ export default function CommerceHoursScreen() {
             </SectionCard>
           </CommerceScreenShell>
         </ScrollView>
+        <CommerceBottomBar activeRoute="/comercio/horarios" />
       </ImageBackground>
 
       <Modal animationType="fade" transparent visible={feedbackModal.visible} onRequestClose={hideFeedbackModal}>

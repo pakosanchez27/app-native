@@ -239,6 +239,10 @@ export type CommerceCouponRedemption = {
   };
 };
 
+export type CommerceCouponRedeemResult = {
+  message: string;
+};
+
 export type CommerceCouponSavePayload = {
   id?: number | string | null;
   title: string;
@@ -418,7 +422,7 @@ export async function getEventos(): Promise<HomeEvent[]> {
     return [];
   }
 
-  return data.map((item) => ({
+  return data.filter(isUpcomingEvent).map((item) => ({
     id: item.id,
     title: item.titulo || 'Evento sin titulo',
     image: item.portada_url || '',
@@ -449,6 +453,31 @@ function formatEventDate(value?: string | null) {
 
 function formatEventTime(value?: string | null) {
   return value ? String(value).slice(0, 5) : 'Hora por confirmar';
+}
+
+function parseEventDateTime(value?: string | null, time?: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const normalizedTime = time ? String(time).slice(0, 8) : '23:59:59';
+  const parsed = new Date(`${value}T${normalizedTime}`);
+
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+
+  return parsed;
+}
+
+function isUpcomingEvent(item: any) {
+  const eventDate = parseEventDateTime(item?.fecha, item?.hora);
+
+  if (!eventDate) {
+    return true;
+  }
+
+  return eventDate.getTime() >= Date.now();
 }
 
 function formatEventLocation(item: any) {
@@ -522,7 +551,7 @@ export async function getEventSummaries(): Promise<EventSummary[]> {
     return [];
   }
 
-  return data.map(normalizeEventSummary);
+  return data.filter(isUpcomingEvent).map(normalizeEventSummary);
 }
 
 export async function getEventById(id: string | number): Promise<EventDetail | null> {
@@ -546,7 +575,10 @@ const COMMERCE_AUTH_TOKEN_KEYS = ['commerce_auth_token'];
 const COMMERCE_AUTH_USER_KEYS = ['commerce_auth_user'];
 const COMMERCE_ME_API_URL = `${API_URL}/auth/comercios/me`;
 const COMMERCE_COUPONS_API_URL = `${API_URL}/auth/comercios/cupones`;
+const COMMERCE_COUPON_REDEEM_API_URL = `${COMMERCE_COUPONS_API_URL}/redimir`;
 const COMMERCE_PROFILE_API_URL = `${API_URL}/auth/comercios/profile`;
+const COMMERCE_USER_PROFILE_API_URL = `${API_URL}/auth/comercios/user-profile`;
+const USER_PROFILE_API_URL = `${API_URL}/auth/usuarios/profile`;
 const COMMERCE_REGISTRATION_API_URL = `${API_URL}/auth/comercios/registro-establecimiento`;
 const COMMERCE_GALLERY_API_URL = `${API_URL}/auth/comercios/galeria/fotos`;
 const COMMERCE_TYPES_API_URL = `${API_URL}/tipos`;
@@ -1443,6 +1475,57 @@ export async function getCommerceCouponRedemptions(couponId: string | number) {
   return redemptions.map(normalizeCommerceCouponRedemption);
 }
 
+export async function redeemCommerceCoupon(uniqueCode: string): Promise<CommerceCouponRedeemResult> {
+  const token = await getCommerceAuthToken();
+
+  if (!token) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const normalizedCode = String(uniqueCode || '').trim().toUpperCase();
+
+  if (!normalizedCode) {
+    throw new Error('Captura el codigo manual.');
+  }
+
+  const response = await fetch(COMMERCE_COUPON_REDEEM_API_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      unique_code: normalizedCode,
+    }),
+  });
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(getApiErrorMessage(data, 'No fue posible usar el cupon.')) as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  return {
+    message: data?.message || 'Cupon usado correctamente.',
+  };
+}
+
 async function fetchCommerceJson<T>(url: string, init?: RequestInit) {
   const token = await getCommerceAuthToken();
 
@@ -1494,6 +1577,160 @@ export async function updateCommerceAccess(payload: { email: string; telefono: s
     method: 'PUT',
     body: JSON.stringify(payload),
   });
+}
+
+export async function updateCommerceUserProfile(
+  fullName: string,
+  profilePhoto?: UploadFileValue | null
+) {
+  const token = await getCommerceAuthToken();
+
+  if (!token) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const normalizedName = fullName.trim();
+
+  if (!normalizedName) {
+    throw new Error('Escribe tu nombre completo.');
+  }
+
+  const formData = new FormData();
+  formData.append('full_name', normalizedName);
+
+  if (profilePhoto) {
+    formData.append('foto_perfil', profilePhoto as any);
+  }
+
+  const response = await fetch(COMMERCE_USER_PROFILE_API_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+    body: formData,
+  });
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(getApiErrorMessage(data, 'No fue posible actualizar tu perfil.')) as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  const nextUser = data?.user || data;
+
+  if (nextUser && typeof nextUser === 'object') {
+    await setStoredJson('commerce_auth_user', nextUser);
+    dispatchSessionEvent(COMMERCE_SESSION_UPDATED_EVENT);
+  }
+
+  return normalizeAuthUser(nextUser || {});
+}
+
+export async function updateUserProfile(payload: {
+  fullName: string;
+  email: string;
+  telefono?: string;
+  currentPassword?: string;
+  newPassword?: string;
+  newPasswordConfirmation?: string;
+  profilePhoto?: UploadFileValue | null;
+}) {
+  const token = await getAuthToken();
+
+  if (!token) {
+    const error = new Error('No autenticado.') as Error & { status?: number };
+    error.status = 401;
+    throw error;
+  }
+
+  const normalizedName = payload.fullName.trim();
+  const normalizedEmail = payload.email.trim();
+
+  if (!normalizedName) {
+    throw new Error('Escribe tu nombre completo.');
+  }
+
+  if (!normalizedEmail) {
+    throw new Error('Escribe tu correo electronico.');
+  }
+
+  if (
+    (payload.newPassword || payload.newPasswordConfirmation) &&
+    payload.newPassword !== payload.newPasswordConfirmation
+  ) {
+    throw new Error('La confirmacion de la nueva contrasena no coincide.');
+  }
+
+  const formData = new FormData();
+  formData.append('full_name', normalizedName);
+  formData.append('email', normalizedEmail);
+  formData.append('telefono', payload.telefono?.trim() || '');
+
+  if (payload.profilePhoto) {
+    formData.append('foto_perfil', payload.profilePhoto as any);
+  }
+
+  if (payload.currentPassword?.trim()) {
+    formData.append('current_password', payload.currentPassword);
+  }
+
+  if (payload.newPassword?.trim()) {
+    formData.append('new_password', payload.newPassword);
+    formData.append('new_password_confirmation', payload.newPasswordConfirmation || '');
+  }
+
+  const response = await fetch(USER_PROFILE_API_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+    body: formData,
+  });
+
+  const responseText = await response.text();
+  let data: any = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = responseText;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(getApiErrorMessage(data, 'No fue posible actualizar tu perfil.')) as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
+  }
+
+  const nextUser = data?.user || data;
+
+  if (nextUser && typeof nextUser === 'object') {
+    await Promise.all([setStoredJson('auth_user', nextUser), setStoredJson('user_auth_user', nextUser)]);
+    dispatchSessionEvent(USER_SESSION_UPDATED_EVENT);
+  }
+
+  return normalizeAuthUser(nextUser || {});
 }
 
 export async function updateCommerceVisibility(isVisible: boolean) {

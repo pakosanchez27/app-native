@@ -15,7 +15,7 @@ export const sidebarLinks: Array<{ label: string; route: string; icon: IconName 
 ];
 
 export const commerceSidebarLinks: Array<{ label: string; route: string; icon: IconName }> = [
-  { label: 'Dashboard', route: '/perfil', icon: 'dashboard' },
+  { label: 'Dashboard', route: '/comercio', icon: 'dashboard' },
   { label: 'Mi Negocio', route: '/comercio/negocio', icon: 'storefront' },
   { label: 'Horarios', route: '/comercio/horarios', icon: 'schedule' },
   { label: 'Galeria', route: '/comercio/galeria', icon: 'photo-library' },

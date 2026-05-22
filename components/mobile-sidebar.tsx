@@ -1,7 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { IconName } from '@/constants/mock-data';
@@ -32,9 +32,18 @@ export function MobileSidebar({
   onClose,
   onNavigate,
 }: MobileSidebarProps) {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [isVisible, setIsVisible] = useState(open);
-  const translateX = useRef(new Animated.Value(-340)).current;
+  const panelWidth = useMemo(() => Math.min(Math.max(windowWidth * 0.8, 272), 320), [windowWidth]);
+  const translateX = useRef(new Animated.Value(-320)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!open) {
+      translateX.setValue(-panelWidth);
+    }
+  }, [open, panelWidth, translateX]);
 
   useEffect(() => {
     if (open) {
@@ -59,7 +68,7 @@ export function MobileSidebar({
 
     Animated.parallel([
       Animated.timing(translateX, {
-        toValue: -340,
+        toValue: -panelWidth,
         duration: 220,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
@@ -75,7 +84,7 @@ export function MobileSidebar({
         setIsVisible(false);
       }
     });
-  }, [backdropOpacity, open, translateX]);
+  }, [backdropOpacity, open, panelWidth, translateX]);
 
   if (!isVisible) {
     return null;
@@ -87,8 +96,17 @@ export function MobileSidebar({
         <Animated.View style={[styles.backdropLayer, { opacity: backdropOpacity }]}>
           <Pressable style={styles.backdrop} onPress={onClose} />
         </Animated.View>
-        <Animated.View style={[styles.panelWrap, { transform: [{ translateX }] }]}>
-          <SafeAreaView edges={['top', 'bottom']} style={styles.panel}>
+        <Animated.View style={[styles.panelWrap, { width: panelWidth, transform: [{ translateX }] }]}>
+          <SafeAreaView
+            edges={['top', 'bottom']}
+            style={[
+              styles.panel,
+              {
+                minHeight: windowHeight,
+                paddingTop: Math.max(insets.top, 8),
+                paddingBottom: Math.max(insets.bottom, 12),
+              },
+            ]}>
             <View style={styles.header}>
               <View style={styles.brandWrap}>
                 <ThemedText style={styles.brand}>
@@ -104,7 +122,10 @@ export function MobileSidebar({
 
             <ScrollView
               bounces={false}
-              contentContainerStyle={styles.scrollContent}
+              contentContainerStyle={[
+                styles.scrollContent,
+                { paddingBottom: Math.max(insets.bottom + 88, 112) },
+              ]}
               showsVerticalScrollIndicator={false}>
               <View style={styles.list}>
                 {items.map((item) => {
@@ -168,22 +189,21 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   panel: {
-    width: '84%',
-    maxWidth: 320,
-    height: '100%',
+    width: '100%',
+    flex: 1,
     backgroundColor: NezaPalette.primary,
     borderTopRightRadius: 0,
     borderBottomRightRadius: 36,
     overflow: 'hidden',
   },
   header: {
-    minHeight: 92,
+    minHeight: 88,
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 10,
+    paddingTop: 10,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.12)',
   },
@@ -193,13 +213,13 @@ const styles = StyleSheet.create({
   },
   brand: {
     color: NezaPalette.white,
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: '900',
-    lineHeight: 32,
+    lineHeight: 28,
   },
   brandAccent: {
     color: NezaPalette.sand,
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: '900',
   },
   subtitle: {
@@ -221,7 +241,7 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   scrollContent: {
-    paddingBottom: 16,
+    flexGrow: 1,
   },
   accessSection: {
     paddingHorizontal: 18,
@@ -230,7 +250,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   item: {
-    minHeight: 54,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 18,
@@ -246,9 +266,9 @@ const styles = StyleSheet.create({
   itemLabel: {
     flex: 1,
     color: NezaPalette.white,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
-    lineHeight: 24,
+    lineHeight: 22,
   },
   loginButton: {
     alignItems: 'center',

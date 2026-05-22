@@ -2,7 +2,6 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ImageBackground,
   Pressable,
   SafeAreaView,
@@ -105,12 +104,13 @@ export default function UserRegisterScreen() {
         password_confirmation: confirmPassword,
       });
 
-      Alert.alert('Cuenta creada', response.message, [
-        {
-          text: 'Entendido',
-          onPress: () => router.replace('/auth/login'),
+      router.replace({
+        pathname: '/auth/activar',
+        params: {
+          email: email.trim(),
+          message: response.message,
         },
-      ]);
+      });
     } catch (error) {
       setApiError(getErrorMessage(error));
     } finally {

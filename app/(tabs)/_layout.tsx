@@ -1,6 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, usePathname, useRouter } from 'expo-router';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -55,24 +55,72 @@ const menuItems: MenuItem[] = [
   },
 ];
 
+const commerceMenuItems: MenuItem[] = [
+  {
+    key: 'inicio-comercio',
+    label: 'Inicio',
+    icon: 'dashboard',
+    target: '/perfil',
+    routeName: 'perfil',
+    featured: true,
+  },
+  {
+    key: 'sellar-comercio',
+    label: 'Sellar',
+    icon: 'badge',
+    target: '/comercio/sellar-pasaporte',
+    routeName: 'comercio/sellar-pasaporte',
+  },
+  {
+    key: 'escanear-comercio',
+    label: 'Escanear',
+    icon: 'qr-code-scanner',
+    target: '/comercio/escanear-cupon',
+    routeName: 'comercio/escanear-cupon',
+  },
+  {
+    key: 'horarios-comercio',
+    label: 'Horarios',
+    icon: 'event-note',
+    target: '/comercio/horarios',
+    routeName: 'comercio/horarios',
+  },
+  {
+    key: 'negocio-comercio',
+    label: 'Negocio',
+    icon: 'storefront',
+    target: '/comercio/negocio',
+    routeName: 'comercio/negocio',
+  },
+];
+
 function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const activeRouteName = state.routes[state.index]?.name;
+  const isCommerceContext = pathname.startsWith('/comercio');
+  const activeItems = isCommerceContext ? commerceMenuItems : menuItems;
 
   return (
     <View style={styles.barShell}>
       <View style={styles.grip} />
       <View style={styles.barGrid}>
-        {menuItems.map((item) => {
-          const isActive = activeRouteName === item.routeName;
+        {activeItems.map((item) => {
+          const isActive = isCommerceContext
+            ? pathname === item.target
+            : activeRouteName === item.routeName;
 
           const handlePress = () => {
-            if (
-              item.routeName === 'mapa' ||
-              item.routeName === 'pasaporte-tab' ||
-              item.routeName === 'index' ||
-              item.routeName === 'eventos'
-            ) {
+            const canNavigateWithinTabs =
+              !isCommerceContext &&
+              (
+                item.routeName === 'mapa' ||
+                item.routeName === 'pasaporte-tab' ||
+                item.routeName === 'index' ||
+                item.routeName === 'eventos'
+              );
+
+            if (canNavigateWithinTabs) {
               const routeIndex = state.routes.findIndex((route) => route.name === item.routeName);
 
               if (routeIndex >= 0) {
@@ -120,6 +168,7 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 export default function TabLayout() {
   return (
     <Tabs
+      initialRouteName="index"
       tabBar={(props) => <CustomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
@@ -213,7 +262,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.82)',
-    marginTop: -6,
   },
   featuredIconWrapActive: {
     backgroundColor: '#F2CF91',

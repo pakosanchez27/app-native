@@ -8,7 +8,7 @@ import { AuthUser } from '@/services/explora-neza-api';
 type CommerceDashboardProps = {
   user: AuthUser;
   establishment: Record<string, any> | null;
-  coupons: Array<Record<string, any>>;
+  coupons: Record<string, any>[];
   errorMessage?: string;
   isClosingSession?: boolean;
   onLogout: () => void;

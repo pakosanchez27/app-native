@@ -3,6 +3,8 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   ImageBackground,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -52,9 +54,8 @@ export default function CommerceLoginScreen() {
     setIsSubmitting(true);
 
     try {
-      const result = await loginCommerce(email.trim(), password);
-      const hasEstablishedBusiness = Boolean(result.rawUser?.establecimientos?.[0]?.estatus);
-      router.replace(hasEstablishedBusiness ? '/perfil' : '/');
+      await loginCommerce(email.trim(), password);
+      router.replace('/comercio');
     } catch (error) {
       setErrorMessage(getErrorMessage(error));
     } finally {
@@ -64,92 +65,99 @@ export default function CommerceLoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ImageBackground
-        source={require('@/assets/img/fondos/fondo.png')}
-        resizeMode="cover"
-        style={styles.background}>
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.container}>
-            <View>
-              <ThemedText style={styles.eyebrow}>Bienvenido</ThemedText>
-              <ThemedText style={styles.title}>Inicia sesion</ThemedText>
-              <ThemedText style={styles.subtitle}>
-                Accede con tu correo y contrasena para continuar en tu cuenta de comercio.
-              </ThemedText>
-            </View>
-
-            <View style={styles.altAccessCard}>
-              <ThemedText style={styles.altAccessEyebrow}>Acceso para exploradores</ThemedText>
-              <ThemedText style={styles.altAccessCopy}>
-                Si buscas entrar como explorador de la app, este no es tu acceso. Usa el login general.
-              </ThemedText>
-              <Link href="/auth/login" style={styles.altAccessLink}>
-                Ir a login de exploradores
-              </Link>
-            </View>
-
-            <View style={styles.infoCard}>
-              <ThemedText style={styles.infoText}>
-                Si ingresas por primera vez con una contrasena temporal, cambiala despues de entrar a tu cuenta.
-              </ThemedText>
-            </View>
-
-            {errorMessage ? (
-              <View style={styles.errorBanner}>
-                <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
-              </View>
-            ) : null}
-
-            <View style={styles.form}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardAvoid}>
+        <ImageBackground
+          source={require('@/assets/img/fondos/fondo.png')}
+          resizeMode="cover"
+          style={styles.background}>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}>
+            <View style={styles.container}>
               <View>
-                <ThemedText style={styles.label}>Correo electronico</ThemedText>
-                <TextInput
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  onChangeText={(value) => {
-                    setEmail(value);
-                    if (emailError) {
-                      setEmailError('');
-                    }
-                  }}
-                  placeholder="comercio@correo.com"
-                  placeholderTextColor="#9A8E92"
-                  style={[styles.input, emailError ? styles.inputError : null]}
-                  value={email}
-                />
-                {emailError ? <ThemedText style={styles.fieldError}>{emailError}</ThemedText> : null}
+                <ThemedText style={styles.eyebrow}>Bienvenido</ThemedText>
+                <ThemedText style={styles.title}>Inicia sesion</ThemedText>
+                <ThemedText style={styles.subtitle}>
+                  Accede con tu correo y contrasena para continuar en tu cuenta de comercio.
+                </ThemedText>
               </View>
 
-              <View>
-                <ThemedText style={styles.label}>Contrasena</ThemedText>
-                <TextInput
-                  autoCapitalize="none"
-                  onChangeText={(value) => {
-                    setPassword(value);
-                    if (passwordError) {
-                      setPasswordError('');
-                    }
-                  }}
-                  placeholder="Ingresa tu contrasena"
-                  placeholderTextColor="#9A8E92"
-                  secureTextEntry
-                  style={[styles.input, passwordError ? styles.inputError : null]}
-                  value={password}
-                />
-                {passwordError ? <ThemedText style={styles.fieldError}>{passwordError}</ThemedText> : null}
+              <View style={styles.altAccessCard}>
+                <ThemedText style={styles.altAccessEyebrow}>Acceso para exploradores</ThemedText>
+                <ThemedText style={styles.altAccessCopy}>
+                  Si buscas entrar como explorador de la app, este no es tu acceso. Usa el login general.
+                </ThemedText>
+                <Link href="/auth/login" style={styles.altAccessLink}>
+                  Ir a login de exploradores
+                </Link>
               </View>
 
-              <Pressable disabled={isSubmitting} onPress={handleSubmit} style={styles.submitButton}>
-                {isSubmitting ? (
-                  <ActivityIndicator color={NezaPalette.white} size="small" />
-                ) : (
-                  <ThemedText style={styles.submitButtonText}>Entrar</ThemedText>
-                )}
-              </Pressable>
+              <View style={styles.infoCard}>
+                <ThemedText style={styles.infoText}>
+                  Si ingresas por primera vez con una contrasena temporal, cambiala despues de entrar a tu cuenta.
+                </ThemedText>
+              </View>
+
+              {errorMessage ? (
+                <View style={styles.errorBanner}>
+                  <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
+                </View>
+              ) : null}
+
+              <View style={styles.form}>
+                <View>
+                  <ThemedText style={styles.label}>Correo electronico</ThemedText>
+                  <TextInput
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    onChangeText={(value) => {
+                      setEmail(value);
+                      if (emailError) {
+                        setEmailError('');
+                      }
+                    }}
+                    placeholder="comercio@correo.com"
+                    placeholderTextColor="#9A8E92"
+                    style={[styles.input, emailError ? styles.inputError : null]}
+                    value={email}
+                  />
+                  {emailError ? <ThemedText style={styles.fieldError}>{emailError}</ThemedText> : null}
+                </View>
+
+                <View>
+                  <ThemedText style={styles.label}>Contrasena</ThemedText>
+                  <TextInput
+                    autoCapitalize="none"
+                    onChangeText={(value) => {
+                      setPassword(value);
+                      if (passwordError) {
+                        setPasswordError('');
+                      }
+                    }}
+                    placeholder="Ingresa tu contrasena"
+                    placeholderTextColor="#9A8E92"
+                    secureTextEntry
+                    style={[styles.input, passwordError ? styles.inputError : null]}
+                    value={password}
+                  />
+                  {passwordError ? <ThemedText style={styles.fieldError}>{passwordError}</ThemedText> : null}
+                </View>
+
+                <Pressable disabled={isSubmitting} onPress={handleSubmit} style={styles.submitButton}>
+                  {isSubmitting ? (
+                    <ActivityIndicator color={NezaPalette.white} size="small" />
+                  ) : (
+                    <ThemedText style={styles.submitButtonText}>Entrar</ThemedText>
+                  )}
+                </Pressable>
+              </View>
             </View>
-          </View>
-        </ScrollView>
-      </ImageBackground>
+          </ScrollView>
+        </ImageBackground>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -160,6 +168,9 @@ const styles = StyleSheet.create({
     backgroundColor: NezaPalette.surfaceSoft,
   },
   background: {
+    flex: 1,
+  },
+  keyboardAvoid: {
     flex: 1,
   },
   scrollContent: {

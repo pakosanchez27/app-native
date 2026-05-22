@@ -3,6 +3,8 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   ImageBackground,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -63,93 +65,100 @@ export default function UserLoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ImageBackground
-        source={require('@/assets/img/fondos/fondo.png')}
-        resizeMode="cover"
-        style={styles.background}>
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.container}>
-            <View>
-              <ThemedText style={styles.eyebrow}>Bienvenido</ThemedText>
-              <ThemedText style={styles.title}>Inicia sesion</ThemedText>
-              <ThemedText style={styles.subtitle}>
-                Accede a tu cuenta para continuar explorando ExploraNeza.
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardAvoid}>
+        <ImageBackground
+          source={require('@/assets/img/fondos/fondo.png')}
+          resizeMode="cover"
+          style={styles.background}>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}>
+            <View style={styles.container}>
+              <View>
+                <ThemedText style={styles.eyebrow}>Bienvenido</ThemedText>
+                <ThemedText style={styles.title}>Inicia sesion</ThemedText>
+                <ThemedText style={styles.subtitle}>
+                  Accede a tu cuenta para continuar explorando ExploraNeza.
+                </ThemedText>
+              </View>
+
+              <View style={styles.altAccessCard}>
+                <ThemedText style={styles.altAccessEyebrow}>Acceso para comercios</ThemedText>
+                <ThemedText style={styles.altAccessCopy}>
+                  Si administras un negocio, este no es tu acceso. Entra desde el portal de comercios.
+                </ThemedText>
+                <Link href="/auth/comercios/login" style={styles.altAccessLink}>
+                  Ir a login de comercios
+                </Link>
+              </View>
+
+              {errorMessage ? (
+                <View style={styles.errorBanner}>
+                  <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
+                </View>
+              ) : null}
+
+              <View style={styles.form}>
+                <View>
+                  <ThemedText style={styles.label}>Email</ThemedText>
+                  <TextInput
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    onChangeText={(value) => {
+                      setEmail(value);
+                      if (emailError) {
+                        setEmailError('');
+                      }
+                    }}
+                    placeholder="tu@email.com"
+                    placeholderTextColor="#9A8E92"
+                    style={[styles.input, emailError ? styles.inputError : null]}
+                    value={email}
+                  />
+                  {emailError ? <ThemedText style={styles.fieldError}>{emailError}</ThemedText> : null}
+                </View>
+
+                <View>
+                  <ThemedText style={styles.label}>Password</ThemedText>
+                  <TextInput
+                    autoCapitalize="none"
+                    onChangeText={(value) => {
+                      setPassword(value);
+                      if (passwordError) {
+                        setPasswordError('');
+                      }
+                    }}
+                    placeholder="********"
+                    placeholderTextColor="#9A8E92"
+                    secureTextEntry
+                    style={[styles.input, passwordError ? styles.inputError : null]}
+                    value={password}
+                  />
+                  {passwordError ? <ThemedText style={styles.fieldError}>{passwordError}</ThemedText> : null}
+                </View>
+
+                <Pressable disabled={isSubmitting} onPress={handleSubmit} style={styles.submitButton}>
+                  {isSubmitting ? (
+                    <ActivityIndicator color={NezaPalette.white} size="small" />
+                  ) : (
+                    <ThemedText style={styles.submitButtonText}>Entrar</ThemedText>
+                  )}
+                </Pressable>
+              </View>
+
+              <ThemedText style={styles.footerText}>
+                Aun no tienes cuenta?{' '}
+                <Link href="/auth/registro" style={styles.footerLink}>
+                  Registrate
+                </Link>
               </ThemedText>
             </View>
-
-            <View style={styles.altAccessCard}>
-              <ThemedText style={styles.altAccessEyebrow}>Acceso para comercios</ThemedText>
-              <ThemedText style={styles.altAccessCopy}>
-                Si administras un negocio, este no es tu acceso. Entra desde el portal de comercios.
-              </ThemedText>
-              <Link href="/auth/comercios/login" style={styles.altAccessLink}>
-                Ir a login de comercios
-              </Link>
-            </View>
-
-            {errorMessage ? (
-              <View style={styles.errorBanner}>
-                <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
-              </View>
-            ) : null}
-
-            <View style={styles.form}>
-              <View>
-                <ThemedText style={styles.label}>Email</ThemedText>
-                <TextInput
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  onChangeText={(value) => {
-                    setEmail(value);
-                    if (emailError) {
-                      setEmailError('');
-                    }
-                  }}
-                  placeholder="tu@email.com"
-                  placeholderTextColor="#9A8E92"
-                  style={[styles.input, emailError ? styles.inputError : null]}
-                  value={email}
-                />
-                {emailError ? <ThemedText style={styles.fieldError}>{emailError}</ThemedText> : null}
-              </View>
-
-              <View>
-                <ThemedText style={styles.label}>Password</ThemedText>
-                <TextInput
-                  autoCapitalize="none"
-                  onChangeText={(value) => {
-                    setPassword(value);
-                    if (passwordError) {
-                      setPasswordError('');
-                    }
-                  }}
-                  placeholder="********"
-                  placeholderTextColor="#9A8E92"
-                  secureTextEntry
-                  style={[styles.input, passwordError ? styles.inputError : null]}
-                  value={password}
-                />
-                {passwordError ? <ThemedText style={styles.fieldError}>{passwordError}</ThemedText> : null}
-              </View>
-
-              <Pressable disabled={isSubmitting} onPress={handleSubmit} style={styles.submitButton}>
-                {isSubmitting ? (
-                  <ActivityIndicator color={NezaPalette.white} size="small" />
-                ) : (
-                  <ThemedText style={styles.submitButtonText}>Entrar</ThemedText>
-                )}
-              </Pressable>
-            </View>
-
-            <ThemedText style={styles.footerText}>
-              Aun no tienes cuenta?{' '}
-              <Link href="/auth/registro" style={styles.footerLink}>
-                Registrate
-              </Link>
-            </ThemedText>
-          </View>
-        </ScrollView>
-      </ImageBackground>
+          </ScrollView>
+        </ImageBackground>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -160,6 +169,9 @@ const styles = StyleSheet.create({
     backgroundColor: NezaPalette.surfaceSoft,
   },
   background: {
+    flex: 1,
+  },
+  keyboardAvoid: {
     flex: 1,
   },
   scrollContent: {

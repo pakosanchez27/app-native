@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+import { CommerceBottomBar } from '@/components/commerce-bottom-bar';
 import { CommerceScreenShell } from '@/components/commerce-screen-shell';
 import { ThemedText } from '@/components/themed-text';
 import { NezaPalette } from '@/constants/theme';
@@ -1143,6 +1144,7 @@ export default function CommerceCouponsScreen() {
           redemptions={couponRedemptions}
           visible={Boolean(selectedCouponForRedemptions)}
         />
+        <CommerceBottomBar activeRoute="/comercio/gestion-cupones" />
       </ImageBackground>
 
       <Modal animationType="fade" onRequestClose={hideFeedbackModal} transparent visible={feedbackModal.visible}>

@@ -2,6 +2,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router } from 'expo-router';
 import { PropsWithChildren, useCallback, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MobileSidebar } from '@/components/mobile-sidebar';
 import { ThemedText } from '@/components/themed-text';
@@ -17,13 +18,15 @@ type CommerceScreenShellProps = PropsWithChildren<{
 }>;
 
 const enabledRoutes = new Set([
-  '/perfil',
+  '/comercio',
+  '/comercio/perfil',
   '/comercio/negocio',
   '/comercio/horarios',
   '/comercio/galeria',
   '/comercio/configuracion',
   '/comercio/sellar-pasaporte',
   '/comercio/gestion-cupones',
+  '/comercio/escanear-cupon',
 ]);
 
 export function CommerceScreenShell({
@@ -33,6 +36,7 @@ export function CommerceScreenShell({
   isClosingSession = false,
   onLogout,
 }: CommerceScreenShellProps) {
+  const insets = useSafeAreaInsets();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
@@ -60,6 +64,14 @@ export function CommerceScreenShell({
     onLogout();
   }, [onLogout]);
 
+  const handleOpenProfile = useCallback(() => {
+    setProfileMenuOpen(false);
+
+    if (activeRoute !== '/comercio/perfil') {
+      router.push('/comercio/perfil');
+    }
+  }, [activeRoute]);
+
   return (
     <>
       <MobileSidebar
@@ -76,15 +88,23 @@ export function CommerceScreenShell({
         <Pressable onPress={() => setProfileMenuOpen(false)} style={styles.profileBackdrop} />
       ) : null}
 
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { marginTop: Math.max(insets.top, 10) }]}>
         <Pressable onPress={() => setSidebarOpen(true)} style={styles.menuButton}>
           <MaterialIcons color={NezaPalette.white} name="menu" size={34} />
         </Pressable>
 
-        <ThemedText style={styles.logoText}>
-          Explora
-          <ThemedText style={styles.logoAccent}>Neza</ThemedText>
-        </ThemedText>
+        <Pressable
+          onPress={() => {
+            if (activeRoute !== '/comercio') {
+              router.push('/comercio');
+            }
+          }}
+          style={styles.logoButton}>
+          <ThemedText style={styles.logoText}>
+            Explora
+            <ThemedText style={styles.logoAccent}>Neza</ThemedText>
+          </ThemedText>
+        </Pressable>
 
         <View style={styles.profileMenuWrap}>
           <Pressable onPress={() => setProfileMenuOpen((current) => !current)} style={styles.avatarButton}>
@@ -97,6 +117,9 @@ export function CommerceScreenShell({
 
           {profileMenuOpen ? (
             <View style={styles.profileMenu}>
+              <Pressable onPress={handleOpenProfile} style={styles.profileMenuItem}>
+                <ThemedText style={styles.profileMenuAction}>Perfil</ThemedText>
+              </Pressable>
               <Pressable disabled={isClosingSession} onPress={handleLogout} style={styles.profileMenuItem}>
                 <ThemedText style={styles.profileMenuLogout}>
                   {isClosingSession ? 'Cerrando sesion...' : 'Cerrar sesion'}
@@ -138,6 +161,9 @@ const styles = StyleSheet.create({
     fontSize: 22,
     lineHeight: 26,
     fontWeight: '900',
+  },
+  logoButton: {
+    flexShrink: 1,
   },
   logoAccent: {
     color: NezaPalette.sand,
@@ -186,6 +212,12 @@ const styles = StyleSheet.create({
   profileMenuItem: {
     paddingHorizontal: 16,
     paddingVertical: 10,
+  },
+  profileMenuAction: {
+    color: '#5A4A4F',
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '700',
   },
   profileMenuLogout: {
     color: '#7A2144',

@@ -215,10 +215,12 @@ export default function HomeScreen() {
                 <MaterialIcons color={NezaPalette.white} name="menu" size={36} />
               </Pressable>
 
-              <ThemedText style={styles.logoText}>
-                Explora
-                <ThemedText style={styles.logoAccent}>Neza</ThemedText>
-              </ThemedText>
+              <Pressable onPress={() => handleNavigate('/')} style={styles.logoButton}>
+                <ThemedText style={styles.logoText}>
+                  Explora
+                  <ThemedText style={styles.logoAccent}>Neza</ThemedText>
+                </ThemedText>
+              </Pressable>
 
               {hasUserSession ? (
                 <View style={styles.profileMenuWrap}>
@@ -556,6 +558,9 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '900',
     letterSpacing: -0.8,
+  },
+  logoButton: {
+    flexShrink: 1,
   },
   logoAccent: {
     color: NezaPalette.sand,

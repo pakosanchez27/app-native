@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 
+import { CommerceBottomBar } from '@/components/commerce-bottom-bar';
 import { CommerceScreenShell } from '@/components/commerce-screen-shell';
 import { ThemedText } from '@/components/themed-text';
 import { resolveFileUrl } from '@/constants/config';
@@ -562,6 +563,7 @@ export default function CommerceGalleryScreen() {
             </SectionCard>
           </CommerceScreenShell>
         </ScrollView>
+        <CommerceBottomBar activeRoute="/comercio/galeria" />
       </ImageBackground>
 
       <Modal animationType="fade" transparent visible={feedbackModal.visible} onRequestClose={hideFeedbackModal}>
